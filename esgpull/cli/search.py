@@ -226,7 +226,10 @@ def search(
                 esg.ui.print(selections, yaml=True)
             else:
                 graph = Graph(None)
-                graph.add(*queries, clone=False)
+                # STAC may return the same item twice on a page;
+                # the display graph must not trip on QueryDuplicate.
+                unique = {query.sha: query for query in queries}
+                graph.add(*unique.values(), clone=False)
                 esg.ui.print(graph)
             esg.ui.raise_maybe_record(Exit(0))
         results = esg.context.search(
