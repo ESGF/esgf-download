@@ -299,7 +299,9 @@ def process_hits(request: PreparedRequest) -> ProcessedHits:
             if count is None:
                 try:
                     page = next(request.item_search.pages_as_dicts())
-                    count = page.get("numMatched", 0)
+                    count = page.get(
+                        "numberMatched", page.get("numMatched", 0)
+                    )
                 except StopIteration:
                     count = 0
         if count is None:
@@ -484,7 +486,7 @@ def process_files(request: PreparedRequest) -> ProcessedFiles:
             data=files,
         )
     except Exception as exc:
-        logger.exception(f"Failed to process STAC files: {exc}")
+        raise
         return ProcessedFiles(
             query=request.query,
             file=request.file,
@@ -558,9 +560,14 @@ def process_search_as_queries(
 
 
 def stac_asset_or_any_alternate(asset: dict[str, Any]) -> dict[str, Any]:
-    # TODO: actually handle alternates. it needs db tables to store it.
+    # TODO: store alternates as extra access paths of a same file.
+    # An alternate asset is another access path to the same file:
+    # keep the file-level metadata (`file:size`, `file:checksum`, ...)
+    # from the parent asset, and overlay the access fields (`href`,
+    # `protocol`, `roles`, `alternate:name`, ...) from the alternate.
     if "alternate" in asset:
-        return list(asset["alternate"].values())[0]
+        alternate = list(asset["alternate"].values())[0]
+        return {**asset, **alternate}
     else:
         return asset
 
